@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>نظام التحقق ببصمة العين</title>
+
+<style>
+body{
+  background:#050505;
+  color:#e6e6e6;
+  font-family:Tahoma;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+  margin:0;
+}
+
+.card{
+  background:#0c0c0c;
+  border:1px solid #2cff00;
+  border-radius:16px;
+  padding:20px;
+  width:90vw;
+  max-width:420px;
+  text-align:center;
+  box-shadow:0 0 30px rgba(44,255,0,.25);
+}
+
+h1{color:#2cff00;font-size:20px;margin-bottom:10px}
+p{font-size:14px;line-height:1.6}
+.note{font-size:12px;color:#aaa}
+
+.fingerprint{
+  margin:20px 0;
+  cursor:pointer;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+}
+
+#hand{
+  width:40vw;
+  max-width:130px;
+}
+
+#fingerprintFinal{
+  width:50vw;
+  max-width:200px;
+  display:none;
+  margin:20px auto;
+  animation:fadeZoom .8s forwards;
+}
+
+@keyframes fadeZoom{
+  from{opacity:0;transform:scale(.6)}
+  to{opacity:1;transform:scale(1)}
+}
+
+.toast{
+  position:fixed;
+  top:-300px;
+  left:50%;
+  transform:translateX(-50%);
+  background:#111;
+  border:2px solid #2cff00;
+  width:90vw;
+  max-width:360px;
+  padding:20px;
+  border-radius:14px;
+  text-align:center;
+  box-shadow:0 0 30px rgba(44,255,0,.6);
+  transition:.5s;
+  opacity:0;
+}
+.toast.show{top:20px;opacity:1}
+
+.scan-box{
+  position:relative;
+  width:140px;
+  height:140px;
+  margin:12px auto;
+  overflow:hidden;
+  border-radius:50%;
+}
+
+.scan-eye{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  animation:pulse 1.2s infinite;
+}
+
+@keyframes pulse{
+  0%{transform:scale(1);opacity:.85}
+  50%{transform:scale(1.05);opacity:1}
+  100%{transform:scale(1);opacity:.85}
+}
+
+.scan-text{
+  position:absolute;
+  top:45%;
+  left:-120%;
+  width:200%;
+  font-size:12px;
+  color:#00ffcc;
+  letter-spacing:1px;
+  white-space:nowrap;
+  text-shadow:0 0 8px rgba(0,255,204,.8);
+  animation:scanMove 1.4s linear infinite;
+}
+
+@keyframes scanMove{
+  from{left:-120%}
+  to{left:120%}
+}
+
+.laser-line{
+  position:absolute;
+  top:-10%;
+  left:0;
+  width:100%;
+  height:4px;
+  background:linear-gradient(
+    90deg,
+    transparent,
+    #ff2b2b,
+    #ff6b6b,
+    #ff2b2b,
+    transparent
+  );
+  box-shadow:0 0 15px #ff2b2b;
+  animation:laserScan 1.4s linear infinite;
+}
+
+@keyframes laserScan{
+  from{top:-10%}
+  to{top:110%}
+}
+
+.scan-box.success .laser-line{
+  background:linear-gradient(
+    90deg,
+    transparent,
+    #00ff66,
+    #7dff9f,
+    #00ff66,
+    transparent
+  );
+  box-shadow:0 0 18px #00ff66;
+}
+
+.scan-box.success .scan-text{
+  color:#00ff66;
+  text-shadow:0 0 10px rgba(0,255,102,.9);
+}
+
+.progress-box{
+  background:#222;
+  border-radius:12px;
+  height:18px;
+  overflow:hidden;
+  margin-top:12px;
+}
+.progress{
+  height:100%;
+  width:0%;
+  background:linear-gradient(90deg,#00ffaa,#2cff00);
+}
+
+#msg{
+  margin-top:10px;
+  color:#ff5252;
+  font-weight:bold;
+  display:none;
+}
+
+.warning{
+  display:none;
+  margin-top:20px;
+  border:2px solid #ff5252;
+  padding:18px;
+  border-radius:14px;
+}
+.warn{color:#ff5252;font-weight:bold}
+
+/* فيديو الكاميرا */
+#camera{
+  width:100%;
+  border-radius:14px;
+  margin-top:10px;
+  display:none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+  <h1>نظام التحقق ببصمة العين</h1>
+
+  <p>
+    فضلاً انظر للكاميرا لأخذ بصمة العين<br>
+    <span class="note">(الذكاء الاصطناعي يراقب 👁️)</span>
+  </p>
+
+  <div class="fingerprint" id="handContainer">
+    <img id="hand" src="عين٢.png" alt="مسح العين">
+  </div>
+
+  <p id="msg"></p>
+
+  <img id="fingerprintFinal" src="عين.jpeg" alt="نتيجة">
+
+  <video id="camera" autoplay playsinline></video>
+
+  <div class="warning" id="final">
+    <p class="warn">😄 تم حفظ بصمتك بنجاح!</p>
+
+    <p>
+      ✔️ التحقق اكتمل بنجاح<br>
+      النظام وافق عليك… بدون ما يعرفك
+    </p>
+
+    <p style="font-size:13px;line-height:1.7">
+      🖥️ IP: <b id="ip"></b><br>
+      🔐 Session ID: <b id="session"></b><br>
+      ⏱️ Processing Time: <b id="time"></b> ms
+    </p>
+
+    <p style="font-size:12px;color:#aaa">
+      📡 تم إرسال البيانات إلى الخادم (محاكاة)
+    </p>
+
+    <p class="warn">
+      الدرس الأمني:<br>
+      لا تنخدع بالشكل الاحترافي<br>
+      بياناتك البيومترية خط أحمر.
+    </p>
+  </div>
+</div>
+
+<div class="toast" id="toast">
+  <p>
+    جاري فحص بصمة العين…<br>
+    <span class="note">(ثبت نظرك 👀)</span>
+  </p>
+
+  <div class="scan-box" id="scanBox">
+    <img src="عين.jpeg" class="scan-eye">
+    <div class="scan-text" id="scanText">SCANNING IRIS DATA...</div>
+    <div class="laser-line"></div>
+  </div>
+
+  <div class="progress-box">
+    <div class="progress" id="bar"></div>
+  </div>
+</div>
+
+<audio id="touchSound" src="vibarite.mp3"></audio>
+<audio id="rejectSound" src="reject.mp3"></audio>
+<audio id="alertSound" src="alert.mp3"></audio>
+
+<script>
+const toast = document.getElementById("toast");
+const bar = document.getElementById("bar");
+const hand = document.getElementById("hand");
+const handContainer = document.getElementById("handContainer");
+const msg = document.getElementById("msg");
+const final = document.getElementById("final");
+const fingerprintFinal = document.getElementById("fingerprintFinal");
+const camera = document.getElementById("camera");
+
+const scanBox = document.getElementById("scanBox");
+const scanText = document.getElementById("scanText");
+
+const touchSound = document.getElementById("touchSound");
+const rejectSound = document.getElementById("rejectSound");
+const alertSound = document.getElementById("alertSound");
+
+let step = 0;
+
+function fakeIP(){
+  return `192.168.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}`;
+}
+function fakeSession(){
+  return Math.random().toString(36).substring(2,10).toUpperCase();
+}
+function fakeTime(){
+  return Math.floor(Math.random()*400 + 600);
+}
+
+handContainer.addEventListener("click", async ()=>{
+  touchSound.play();
+
+  // طلب إذن الكاميرا وعرض الفيديو
+  if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      camera.srcObject = stream;
+      camera.style.display = "block";
+    }catch(err){
+      console.warn("لم يتم السماح بالوصول للكاميرا:", err);
+    }
+  }
+
+  startScan();
+});
+
+function startScan(){
+  if(step===0){
+    rejectSound.play();
+    hand.style.display="none";
+
+    setTimeout(()=>{
+      hand.style.display="block";
+      msg.style.display="block";
+      msg.innerHTML="❌ فشل التحقق<br>حاول بالعين الأخرى";
+    },500);
+
+    step=1;
+    return;
+  }
+
+  msg.style.display="none";
+  hand.style.display="none";
+
+  toast.classList.add("show");
+  bar.style.width="0%";
+
+  let progress=0;
+  const timer=setInterval(()=>{
+    progress+=Math.random()*12+8;
+    if(progress>=100){
+      progress=100;
+      clearInterval(timer);
+
+      scanBox.classList.add("success");
+      scanText.innerText="VERIFICATION SUCCESSFUL ✓";
+
+      setTimeout(()=>{
+        toast.classList.remove("show");
+        fingerprintFinal.style.display="block";
+        alertSound.play();
+        document.getElementById("ip").innerText=fakeIP();
+        document.getElementById("session").innerText=fakeSession();
+        document.getElementById("time").innerText=fakeTime();
+        final.style.display="block";
+      },2000);
+    }
+    bar.style.width=progress+"%";
+  },350);
+}
+</script>
+
+</body>
+</html>
